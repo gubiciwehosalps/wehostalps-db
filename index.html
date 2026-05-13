@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeHostAlps — Base de Destinos</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<style>
+/* ── CONFIG: reemplazar con tus credenciales de Supabase ── */
+/* Ver README.md paso a paso */
+
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f5f0;--bg2:#eeeeea;--bg3:#e6e6e1;
+  --white:#ffffff;--border:#ddddd8;--border2:#ccccca;
+  --text:#111111;--text2:#666660;--text3:#999994;
+  --blue:#1a6fb0;--green:#3b6d11;--orange:#7a3e00;
+  --red:#a32d2d;
+  --shadow:0 1px 3px rgba(0,0,0,0.08);
+  --radius:10px;--radius-sm:6px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+input,select,textarea,button{font-family:inherit;font-size:12px;color:var(--text);background:var(--white);border:0.5px solid var(--border2);border-radius:var(--radius-sm);padding:4px 8px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--text2)}
+button{cursor:pointer;background:var(--bg2);transition:background .12s}
+button:hover{background:var(--bg3)}
+textarea{resize:vertical}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+.empty{color:#ccc;font-style:italic;font-size:11px}
+
+/* ── PASSWORD SCREEN ── */
+#pw-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg)}
+.pw-box{background:var(--white);border:0.5px solid var(--border);border-radius:16px;padding:40px;width:340px;box-shadow:var(--shadow)}
+.pw-logo{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text2);margin-bottom:6px}
+.pw-title{font-size:22px;font-weight:600;color:var(--text);margin-bottom:4px}
+.pw-sub{font-size:13px;color:var(--text2);margin-bottom:28px}
+.pw-label{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:5px;display:block}
+.pw-input{width:100%;padding:10px 12px;font-size:14px;border:0.5px solid var(--border2);border-radius:var(--radius-sm)}
+.pw-input:focus{border-color:var(--text)}
+.pw-btn{width:100%;margin-top:12px;padding:10px;font-size:13px;font-weight:500;background:var(--text);color:var(--white);border:none;border-radius:var(--radius-sm);cursor:pointer}
+.pw-btn:hover{opacity:.9}
+.pw-error{margin-top:10px;font-size:12px;color:var(--red);text-align:center;min-height:18px}
+
+/* ── MAIN LAYOUT ── */
+#app{display:none;height:100vh;flex-direction:column}
+#app.visible{display:flex}
+.app-bar{padding:10px 20px;background:var(--white);border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.app-bar-left{display:flex;align-items:center;gap:12px}
+.app-brand{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text2)}
+.app-title{font-size:14px;font-weight:500;color:var(--text)}
+.app-bar-right{display:flex;align-items:center;gap:10px}
+.save-badge{font-size:11px;padding:3px 9px;border-radius:20px}
+.save-badge.saving{background:#FFF8E1;color:#7a5800}
+.save-badge.saved{background:#EAF3DE;color:var(--green)}
+.save-badge.error{background:#FEECEC;color:var(--red)}
+.logout-btn{font-size:11px;padding:4px 10px;color:var(--text2)}
+
+.main-wrap{display:flex;flex:1;overflow:hidden}
+
+/* ── SIDEBAR ── */
+.sidebar{width:220px;min-width:220px;border-right:0.5px solid var(--border);display:flex;flex-direction:column;background:var(--bg2);flex-shrink:0}
+.sidebar-head{padding:12px 11px 10px;border-bottom:0.5px solid var(--border)}
+.sidebar-filter{width:100%;margin-bottom:7px}
+.sidebar-add{width:100%;display:flex;align-items:center;justify-content:center;gap:4px;padding:5px}
+.sidebar-list{flex:1;overflow-y:auto}
+.dest-item{padding:8px 11px;cursor:pointer;border-bottom:0.5px solid var(--border);transition:background .1s;border-left:3px solid transparent}
+.dest-item:hover{background:var(--bg3)}
+.dest-item.active{background:var(--white)}
+.dest-item-row{display:flex;align-items:center;gap:5px;margin-bottom:2px}
+.dest-flag{font-size:12px}
+.dest-name{font-size:11px;font-weight:400;color:var(--text);line-height:1.3}
+.dest-item.active .dest-name{font-weight:500}
+.priority-pill{font-size:9px;padding:2px 6px;border-radius:4px;font-weight:500;display:inline-block}
+.sidebar-foot{padding:8px 11px;border-top:0.5px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.sidebar-count{font-size:10px;color:var(--text3)}
+
+/* ── MAIN PANEL ── */
+.main-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.dest-header{padding:11px 16px;border-bottom:0.5px solid var(--border);background:var(--white);display:flex;justify-content:space-between;align-items:flex-start;flex-shrink:0}
+.dest-header-left{}
+.dest-header-name-row{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.dest-flag-lg{font-size:19px}
+.dest-name-lg{font-size:14px;font-weight:500;color:var(--text)}
+.dest-badges{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.badge{font-size:10px;padding:2px 7px;border-radius:4px;font-weight:500}
+.badge-gray{background:var(--bg2);color:var(--text2)}
+.dest-header-right{display:flex;gap:5px;flex-shrink:0}
+.btn-edit{font-size:11px;padding:4px 10px}
+.btn-delete{font-size:11px;padding:4px 8px;color:var(--red)}
+.btn-save{font-size:11px;padding:4px 10px;background:#EAF3DE;color:var(--green);border:0.5px solid #C0DD97;border-radius:var(--radius-sm)}
+.btn-cancel{font-size:11px;padding:4px 8px}
+
+.tabs{display:flex;border-bottom:0.5px solid var(--border);background:var(--white);padding-left:16px;overflow-x:auto;flex-shrink:0}
+.tab-btn{font-size:11px;font-weight:400;padding:8px 11px;white-space:nowrap;background:transparent;border:none;border-bottom:2px solid transparent;border-radius:0;color:var(--text2);cursor:pointer;transition:color .1s}
+.tab-btn.active{font-weight:500;border-bottom-color:var(--text);color:var(--text)}
+.tab-count{margin-left:5px;font-size:9px;padding:1px 5px;border-radius:8px}
+
+.content{flex:1;overflow-y:auto;padding:13px 16px}
+
+/* ── CARDS ── */
+.card{background:var(--white);border:0.5px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:11px}
+.card-label{font-size:10px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.card-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.full{grid-column:1/-1}
+
+/* ── TAGS ── */
+.tag{display:inline-block;font-size:10px;padding:3px 8px;border-radius:20px;font-weight:500;margin:0 3px 3px 0}
+
+/* ── LLEGADA ── */
+.airport-grid{display:flex;gap:7px;flex-wrap:wrap}
+.airport-card{flex:1 1 160px;background:var(--bg2);border-radius:8px;padding:9px}
+.airport-code{font-size:15px;font-weight:500;margin-bottom:1px}
+.airport-name{font-size:11px;color:var(--text2);margin-bottom:4px}
+.airport-time{font-size:10px;padding:2px 6px;border-radius:4px;display:inline-block;margin-bottom:4px;background:#E6F1FB;color:#042C53}
+.conn-row{display:flex;gap:9px;padding:9px;background:var(--bg2);border-radius:8px;margin-bottom:7px;align-items:flex-start}
+.transfer-row{display:flex;gap:9px;padding:9px;background:var(--bg2);border-radius:8px;margin-bottom:7px;align-items:flex-start}
+.mobility-grid{display:flex;gap:7px;flex-wrap:wrap}
+.mobility-card{flex:1 1 150px;background:var(--bg2);border-radius:8px;padding:9px}
+.nota-box{background:#FAEEDA;border:0.5px solid #FAC775;border-radius:var(--radius);padding:11px;margin-bottom:11px}
+
+/* ── SERVICES ── */
+.services-summary{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:var(--white);border:0.5px solid var(--border);border-radius:8px;margin-bottom:10px}
+.toggle-empty{display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer}
+.accordion{margin-bottom:7px;background:var(--white);border:0.5px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.acc-header{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;cursor:pointer;transition:background .1s}
+.acc-header-left{display:flex;align-items:center;gap:7px}
+.acc-icon{font-size:14px}
+.acc-label{font-size:12px;font-weight:500}
+.acc-count{font-size:10px;padding:1px 6px;border-radius:10px;background:rgba(255,255,255,0.6);font-weight:500}
+.acc-header-right{display:flex;gap:5px;align-items:center}
+.acc-add-btn{font-size:10px;padding:1px 8px;border-radius:4px}
+.acc-chevron{font-size:12px;transition:transform .15s}
+.acc-chevron.open{transform:rotate(180deg)}
+.acc-body{padding:9px 12px;display:none;flex-direction:column;gap:6px}
+.acc-body.open{display:flex}
+.service-item{background:var(--bg2);border-radius:8px;padding:9px;position:relative}
+.service-item.empty-slot{background:#fafaf8;border:0.5px dashed var(--border)}
+.service-item-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:3px}
+.service-name{font-size:12px;font-weight:500;color:var(--text)}
+.service-price{font-size:10px;color:var(--green);background:#EAF3DE;padding:2px 5px;border-radius:4px;white-space:nowrap;flex-shrink:0}
+.service-desc{font-size:11px;color:var(--text2);margin-bottom:3px;line-height:1.5}
+.service-links{display:flex;gap:7px;flex-wrap:wrap}
+.service-link{font-size:10px;color:var(--blue)}
+.service-note{margin-top:4px;font-size:11px;color:var(--orange);background:#FAEEDA;padding:4px 7px;border-radius:4px;line-height:1.5}
+.service-rm-btn{position:absolute;top:5px;right:5px;padding:1px 5px;font-size:10px;color:var(--red);background:transparent;border:none}
+.no-items{font-size:11px;color:var(--text3);padding:6px 0;text-align:center;font-style:italic}
+
+/* ── EDIT FORMS ── */
+.edit-row{display:flex;gap:3px;margin-bottom:4px}
+.edit-row input,.edit-row select,.edit-row textarea{width:100%}
+.edit-row .rm-btn{padding:2px 6px;color:var(--red);flex-shrink:0}
+.form-grid{display:flex;flex-direction:column;gap:3px}
+.form-row{display:flex;gap:3px}
+.form-row input,.form-row select{flex:1}
+.add-btn{font-size:11px;margin-top:5px;padding:3px 8px}
+.edit-block{display:flex;flex-direction:column;gap:3px;padding-right:20px}
+
+/* ── LOADING ── */
+#loading{display:none;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:12px}
+#loading.visible{display:flex}
+.spinner{width:28px;height:28px;border:2px solid var(--border);border-top-color:var(--text);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- PASSWORD SCREEN -->
+<div id="pw-screen">
+  <div class="pw-box">
+    <div class="pw-logo">WeHostAlps</div>
+    <div class="pw-title">Base de Destinos</div>
+    <div class="pw-sub">Ingresá la contraseña para acceder</div>
+    <label class="pw-label">Contraseña</label>
+    <input class="pw-input" type="password" id="pw-input" placeholder="••••••••••••" autocomplete="off">
+    <button class="pw-btn" onclick="checkPassword()">Ingresar</button>
+    <div class="pw-error" id="pw-error"></div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="spinner"></div>
+  <span style="font-size:13px;color:var(--text2)">Cargando base de datos…</span>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <div class="app-bar">
+    <div class="app-bar-left">
+      <span class="app-brand">WeHostAlps</span>
+      <span class="app-title" id="app-title">Base de Destinos</span>
+    </div>
+    <div class="app-bar-right">
+      <span id="save-status" class="save-badge" style="display:none"></span>
+      <button class="logout-btn" onclick="logout()">Salir</button>
+    </div>
+  </div>
+  <div class="main-wrap">
+    <div class="sidebar">
+      <div class="sidebar-head">
+        <select class="sidebar-filter" id="sidebar-filter" onchange="onFilterChange()">
+          <option value="all">Todos los destinos</option>
+          <option value="active">Solo activos</option>
+          <option value="on-request">On Request</option>
+        </select>
+        <button class="sidebar-add" onclick="addDestination()">
+          <i class="ti ti-plus"></i> Agregar destino
+        </button>
+      </div>
+      <div class="sidebar-list" id="sidebar-list"></div>
+      <div class="sidebar-foot">
+        <span class="sidebar-count" id="sidebar-count"></span>
+      </div>
+    </div>
+    <div class="main-panel">
+      <div class="dest-header" id="dest-header"></div>
+      <div class="tabs" id="tabs"></div>
+      <div class="content" id="content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// CONFIG — Reemplazar con tus credenciales
+// ═══════════════════════════════════════════════
+const SUPABASE_URL = 'https://yydbqtnyowcmahqdumib.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_jrQlR00NtvWuKnYCwwPDvA_a07igbUn';
+const APP_PASSWORD = 'WeHostAlps2026';
+
+// ═══════════════════════════════════════════════
+// PRIORITY / STATUS CONFIG
+// ═══════════════════════════════════════════════
+const PC = {
+  hero:{label:'Hero Destination',tc:'#042C53',bg:'#E6F1FB',color:'#B5D4F4'},
+  aspiracional:{label:'Icónico Aspiracional',tc:'#173404',bg:'#EAF3DE',color:'#C0DD97'},
+  'ski-first':{label:'Ski-First',tc:'#042C53',bg:'#E6F1FB',color:'#85B7EB'},
+  'deportivo-social':{label:'Deportivo/Social',tc:'#412402',bg:'#FAEEDA',color:'#FAC775'},
+  lifestyle:{label:'Lifestyle Italiano',tc:'#4A1B0C',bg:'#FAECE7',color:'#F5C4B3'},
+  boutique:{label:'Boutique',tc:'#26215C',bg:'#EEEDFE',color:'#CECBF6'},
+  aventura:{label:'Aventura/Freeride',tc:'#04342C',bg:'#E1F5EE',color:'#9FE1CB'},
+  secundario:{label:'Expert Collection',tc:'#2C2C2A',bg:'#F1EFE8',color:'#D3D1C7'},
+  expert:{label:'Expert/Freeride',tc:'#2C2C2A',bg:'#F1EFE8',color:'#B4B2A9'},
+  addon:{label:'Add-on',tc:'#444441',bg:'#F1EFE8',color:'#D3D1C7'}
+};
+const SC = {
+  active:{label:'Activo',tc:'#3B6D11',bg:'#EAF3DE'},
+  'on-request':{label:'On Request',tc:'#5F5E5A',bg:'#F1EFE8'}
+};
+const CATS = {
+  alojamiento:{label:'Alojamiento',icon:'ti-building',bg:'#E6F1FB',tc:'#042C53'},
+  ski:{label:'Ski & Guías',icon:'ti-user-star',bg:'#EAF3DE',tc:'#173404'},
+  rental:{label:'Rental de Ski',icon:'ti-shopping-bag',bg:'#EEEDFE',tc:'#26215C'},
+  skipass:{label:'Ski Pass / Forfait',icon:'ti-ticket',bg:'#FAEEDA',tc:'#412402'},
+  restaurante:{label:'Restaurantes',icon:'ti-tools-kitchen-2',bg:'#FAECE7',tc:'#4A1B0C'},
+  apresSki:{label:'Après-Ski & Nocturno',icon:'ti-music',bg:'#E1F5EE',tc:'#04342C'},
+  wellness:{label:'Wellness & Spa',icon:'ti-heart',bg:'#FAEEDA',tc:'#412402'},
+  kids:{label:'Kids & Familia',icon:'ti-users',bg:'#EAF3DE',tc:'#173404'},
+  extra:{label:'Experiencias Extra',icon:'ti-sparkles',bg:'#F1EFE8',tc:'#2C2C2A'}
+};
+const SUB = {hotel:'Hotel',chalet:'Chalet',otro:'Otro',escuela:'Escuela',instructor:'Instructor',guia:'Guía/Concierge',tienda:'Tienda rental',pass:'Ski Pass',montana:'En montaña',resort:'En resort/noche',bar:'Bar',disco:'Disco/Club',spa:'Spa',guarderia:'Guardería nieve',actividad:'Actividad',servicio:'Servicio'};
+
+// ═══════════════════════════════════════════════
+// DEFAULT DATA
+// ═══════════════════════════════════════════════
+function makeSkel(cat, sub, n) {
+  return Array.from({length:n}, (_,i) => ({id:`${cat}_${sub}_${i}_${Date.now()+i+Math.random()}`,categoria:cat,subtipo:sub,nombre:'',descripcion:'',web:'',contacto:'',precioAprox:'',notas:''}));
+}
+function buildSkeleton(custom=[]) {
+  const base = [
+    ...makeSkel('alojamiento','hotel',3), ...makeSkel('alojamiento','chalet',2), ...makeSkel('alojamiento','otro',1),
+    ...makeSkel('ski','escuela',2), ...makeSkel('ski','instructor',2), ...makeSkel('ski','guia',1),
+    ...makeSkel('rental','tienda',2), ...makeSkel('skipass','pass',1),
+    ...makeSkel('restaurante','montana',2), ...makeSkel('restaurante','resort',2),
+    ...makeSkel('apresSki','bar',2), ...makeSkel('apresSki','disco',1),
+    ...makeSkel('wellness','spa',1), ...makeSkel('kids','guarderia',1), ...makeSkel('kids','actividad',1),
+    ...makeSkel('extra','actividad',2)
+  ];
+  custom.forEach(c => {
+    const slot = base.find(b => b.categoria===c.categoria && b.subtipo===c.subtipo && !b.nombre);
+    if(slot) Object.assign(slot, c); else base.push({id:'extra_'+Date.now()+Math.random(),...c});
+  });
+  return base;
+}
+
+const DEFAULT_DESTINATIONS = [
+  {id:1,name:'Courchevel / Les 3 Vallées',flag:'🇫🇷',priority:'hero',region:'Saboya, Francia',status:'active',
+   idealClients:['Familias premium','Primer viaje a los Alpes','Clientes que quieren lo mejor','Viajeros que priorizan comodidad'],
+   strengths:['Ski-in / ski-out','Hotelería ultra premium','Gastronomía estrella Michelin','Mayor dominio esquiable del mundo','Sensación de exclusividad'],
+   salesArguments:['El destino más aspiracional de los Alpes para LATAM premium','Referencia absoluta del lujo alpino — reconocida mundialmente','Ski-in/ski-out: la experiencia más cómoda para familias','Les 3 Vallées: 600 km de pistas — nunca se agota','Ideal para clientes que quieren lo mejor sin concesiones'],
+   webContent:{headline:'Courchevel — El epicentro del lujo alpino',description:'Ski-in/ski-out, gastronomía de primer nivel y la magia de Les 3 Vallées en un solo lugar.',tags:['Lujo','Familias','Ski-in/out','Gastronomía']},
+   instagramContent:{caption:'Hay destinos que se visitan una vez. Y hay Courchevel, que te hace volver cada invierno. ⛷️',hashtags:'#Courchevel #Les3Vallees #WeHostAlps #LuxurySkiHoliday',contentIdeas:['Reels del village de Courchevel 1850 de noche','Top 5 restaurantes para familias','Behind the scenes: cómo elegimos las propiedades']},
+   notes:'Principal destino para venta consultiva. Arrancar toda conversación nueva aquí.',
+   llegada:{aeropuertos:[{id:'a1',codigo:'GVA',nombre:'Geneva International',tiempoMin:150,notas:'Principal gateway.'},{id:'a2',codigo:'LYS',nombre:'Lyon Saint-Exupéry',tiempoMin:120,notas:'Alternativa más económica.'},{id:'a3',codigo:'CMF',nombre:'Chambéry Savoie',tiempoMin:90,notas:'Solo charters temporada invernal.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Madrid (MAD)',aerolineas:'Iberia / LATAM',duracion:'~18-20 hs',notas:'Mejor opción precio-tiempo.'},{id:'c2',origen:'Buenos Aires (EZE)',via:'París (CDG)',aerolineas:'Air France / LATAM',duracion:'~17-19 hs',notas:'TGV a GVA o vuelo corto.'},{id:'c3',origen:'São Paulo (GRU)',via:'Lisboa (LIS)',aerolineas:'TAP / LATAM',duracion:'~16-18 hs',notas:''},{id:'c4',origen:'Bogotá / Lima / Santiago',via:'Madrid (MAD)',aerolineas:'Iberia',duracion:'~15-18 hs',notas:''}],transfers:[{id:'t1',tipo:'Transfer privado',descripcion:'Van privada GVA → Courchevel',duracionMin:150,precioAprox:'',contacto:'',web:'',notas:'Siempre para familias.'},{id:'t2',tipo:'Shuttle compartido',descripcion:'',duracionMin:180,precioAprox:'',contacto:'',web:'altibus.com',notas:''}],movilidadInterna:[{id:'m1',tipo:'Taxi local',nombre:'',contacto:'',web:'',notas:''},{id:'m2',tipo:'Shuttle gratuito',nombre:'Navettes inter-villages',contacto:'',web:'courchevel.com',notas:'Red gratuita entre los 5 villages.'}],notasLogisticas:'Geneva es el aeropuerto principal. Reservar transfer al mismo tiempo que el alojamiento.'},
+   servicios:buildSkeleton([{categoria:'alojamiento',subtipo:'chalet',nombre:'Portfolio WeHostAlps',descripcion:'Chalets gestionados directamente por WeHostAlps.',web:'',contacto:'Gregorio',precioAprox:'Según propiedad',notas:'⭐ PRIORIDAD. Ofrecer siempre primero.'},{categoria:'ski',subtipo:'instructor',nombre:'Gregorio Ubici (WeHostAlps)',descripcion:'Instructor profesional certificado. Clases en español, contexto LATAM.',web:'',contacto:'Directo WeHostAlps',precioAprox:'Tarifa WeHostAlps',notas:'⭐ DIFERENCIAL CLAVE.'},{categoria:'skipass',subtipo:'pass',nombre:'Les 3 Vallées Ski Pass',descripcion:'600 km — el dominio esquiable más grande del mundo.',web:'les3vallees.com',contacto:'',precioAprox:'€350-420/semana',notas:'Comprar online con anticipación.'}])},
+
+  {id:2,name:'Zermatt / Cervinia',flag:'🇨🇭🇮🇹',priority:'aspiracional',region:"Valais, Suiza / Valle d'Aosta, Italia",status:'active',
+   idealClients:['Parejas premium','Familias fotogénicas','Viajeros atraídos por estética alpina'],
+   strengths:['El Matterhorn — icono visual global','Pueblo sin autos (100% peatonal)','Conexión Suiza–Italia en una jornada','Esquí de glaciar — nieve garantizada'],
+   salesArguments:['El Matterhorn vende solo','Destino irrepetible: pueblo sin autos','2 países en 1 viaje','Nieve garantizada en glaciar','El destino más fotogénico de los Alpes'],
+   webContent:{headline:'Zermatt — Bajo la sombra del Matterhorn',description:'Sin autos, con el Matterhorn como telón de fondo y la posibilidad de esquiar entre Suiza e Italia.',tags:['Icónico','Parejas','Fotogénico','Sin autos']},
+   instagramContent:{caption:'Hay una montaña que no necesita presentación. Y una experiencia que tampoco. 🏔️',hashtags:'#Zermatt #Matterhorn #WeHostAlps #ZermattCervinia',contentIdeas:['Foto del Matterhorn al amanecer','Video del pueblo peatonal nevado','Reel cruzando la frontera Suiza–Italia']},
+   notes:'Destino muy fuerte para parejas y ángulo visual en redes.',
+   llegada:{aeropuertos:[{id:'a1',codigo:'GVA',nombre:'Geneva International',tiempoMin:180,notas:'Principal. Transfer a Täsch + tren 12 min.'},{id:'a2',codigo:'ZRH',nombre:'Zürich International',tiempoMin:210,notas:'Tren directo ZRH→Visp→Zermatt.'},{id:'a3',codigo:'MXP',nombre:'Milan Malpensa',tiempoMin:180,notas:'Lado Cervinia.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Madrid (MAD)',aerolineas:'Iberia / LATAM',duracion:'~19-21 hs',notas:''},{id:'c2',origen:'Buenos Aires (EZE)',via:'Zürich (ZRH)',aerolineas:'Swiss / LATAM',duracion:'~19-22 hs',notas:'Swiss directo EZE→ZRH.'},{id:'c3',origen:'São Paulo (GRU)',via:'Lisboa (LIS)',aerolineas:'TAP / LATAM',duracion:'~17-19 hs',notas:''}],transfers:[{id:'t1',tipo:'⚠️ Sin autos en Zermatt',descripcion:'Transfer llega a Täsch. Tren eléctrico 12 min al pueblo.',duracionMin:0,precioAprox:'',contacto:'',web:'matterhornexpress.ch',notas:'Explicar SIEMPRE al cliente antes del viaje.'},{id:'t2',tipo:'Transfer privado',descripcion:'GVA → Täsch',duracionMin:180,precioAprox:'',contacto:'',web:'',notas:''},{id:'t3',tipo:'Tren directo',descripcion:'GVA → Visp → Zermatt',duracionMin:200,precioAprox:'',contacto:'',web:'sbb.ch',notas:''}],movilidadInterna:[{id:'m1',tipo:'Taxi eléctrico',nombre:'',contacto:'',web:'',notas:'Únicos vehículos permitidos.'},{id:'m2',tipo:'Peatonal',nombre:'Pueblo 100% caminable',contacto:'',web:'',notas:''}],notasLogisticas:'CLAVE: explicar al cliente ANTES que Zermatt no tiene autos.'},
+   servicios:buildSkeleton([{categoria:'alojamiento',subtipo:'chalet',nombre:'Portfolio WeHostAlps',web:'',contacto:'Gregorio',precioAprox:'',notas:'⭐ PRIORIDAD.'},{categoria:'ski',subtipo:'instructor',nombre:'Gregorio Ubici (WeHostAlps)',web:'',contacto:'Directo WeHostAlps',precioAprox:'Tarifa WeHostAlps',notas:'⭐ DIFERENCIAL.'},{categoria:'skipass',subtipo:'pass',nombre:'Matterhorn Ski Paradise',descripcion:'360 km. Zermatt + Cervinia. Cruce de frontera incluido.',web:'matterhornparadise.ch',precioAprox:'CHF 380-450/semana',notas:''},{categoria:'extra',subtipo:'actividad',nombre:'Cruce Zermatt → Cervinia',descripcion:'Esquiar de Suiza a Italia por el glaciar.',notas:'⭐ Recomendar siempre.'}])},
+
+  {id:3,name:"Val d'Isère / Tignes",flag:'🇫🇷',priority:'ski-first',region:'Saboya, Francia',status:'active',
+   idealClients:['Familias activas','Clientes que ya esquían','Grupos que priorizan ski de calidad'],
+   strengths:['Altitud garantiza nieve — temporada larga','Espace Killy: 300 km de pistas','Reputación entre esquiadores del mundo'],
+   salesArguments:["El destino de ski más serio de Francia","300 km de pistas sin repetir","Gregorio como instructor es el diferencial aquí"],
+   webContent:{headline:"Val d'Isère — Para los que esquían en serio",description:'Espace Killy: 300 km de pistas, nieve garantizada por altitud.',tags:['Ski técnico','Instructores','Expertos']},
+   instagramContent:{caption:'Cuando el ski deja de ser el plan B y se convierte en el plan completo. ⛷️',hashtags:"#ValDIsere #EspaceKilly #WeHostAlps #SkiInstructor",contentIdeas:['Reels de Gregorio dando clases','Un día de ski con WeHostAlps','Nieve polvo — contenido emocional']},
+   notes:"Destino clave para activar el diferencial de Gregorio. Storytelling: 'tu instructor ya vive aquí.'",
+   llegada:{aeropuertos:[{id:'a1',codigo:'GVA',nombre:'Geneva International',tiempoMin:180,notas:'Principal.'},{id:'a2',codigo:'LYS',nombre:'Lyon Saint-Exupéry',tiempoMin:150,notas:'Alternativa.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Madrid (MAD)',aerolineas:'Iberia / LATAM',duracion:'~18-20 hs',notas:''},{id:'c2',origen:'São Paulo (GRU)',via:'Lisboa (LIS)',aerolineas:'TAP / LATAM',duracion:'~16-18 hs',notas:''}],transfers:[{id:'t1',tipo:'Transfer privado',descripcion:"GVA → Val d'Isère",duracionMin:180,precioAprox:'',contacto:'',web:'',notas:''},{id:'t2',tipo:'Shuttle compartido',descripcion:'',duracionMin:210,precioAprox:'',contacto:'',web:'altibus.com',notas:''}],movilidadInterna:[{id:'m1',tipo:'Taxi local',nombre:'',contacto:'',web:'',notas:''},{id:'m2',tipo:'Shuttle gratuito',nombre:"Navette Val ↔ Tignes",contacto:'',web:'valdisere.com',notas:'Conexión gratuita entre resorts.'}],notasLogisticas:'Reservar transfer y alojamiento con 3+ meses de anticipación en picos.'},
+   servicios:buildSkeleton([{categoria:'alojamiento',subtipo:'chalet',nombre:'Portfolio WeHostAlps',web:'',contacto:'Gregorio',notas:'⭐ PRIORIDAD.'},{categoria:'ski',subtipo:'instructor',nombre:'Gregorio Ubici (WeHostAlps)',descripcion:"Val d'Isère es su terreno principal.",web:'',contacto:'Directo WeHostAlps',precioAprox:'Tarifa WeHostAlps',notas:'⭐ DIFERENCIAL CLAVE.'},{categoria:'skipass',subtipo:'pass',nombre:'Espace Killy Ski Pass',descripcion:"300 km. Val d'Isère + Tignes.",web:'espacekilly.com',precioAprox:'€380-420/semana',notas:''}])},
+
+  {id:4,name:'Verbier',flag:'🇨🇭',priority:'deportivo-social',region:'Valais, Suiza',status:'active',
+   idealClients:['Grupos de amigos','Esquiadores intermedios/avanzados','Clientes activos con lifestyle'],
+   strengths:['Après-ski legendario (T-Bar)','Freeride de clase mundial','Ambiente internacional y cosmopolita'],
+   salesArguments:['El hot spot social de los Alpes','Après-ski legendario que LATAM busca','Freeride de clase mundial','Ideal para grupos de amigos'],
+   webContent:{headline:'Verbier — Donde el ski se convierte en lifestyle',description:'Pistas de talla mundial + après-ski legendario + ambiente social incomparable.',tags:['Après-ski','Freeride','Grupos','Lifestyle']},
+   instagramContent:{caption:'Las mejores pistas terminan en el T-Bar. 🎿',hashtags:'#Verbier #4Vallees #WeHostAlps #VerbierLifestyle',contentIdeas:['Video del après-ski aspiracional','Reel de off-piste freeride','Testimonio grupo de amigos']},
+   notes:'Fuerte para grupos 25-45 años. Conectar con NOMDAS para contenido.',
+   llegada:{aeropuertos:[{id:'a1',codigo:'GVA',nombre:'Geneva International',tiempoMin:120,notas:'Principal.'},{id:'a2',codigo:'SIR',nombre:'Sion Airport',tiempoMin:45,notas:'Solo charters temporada.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Madrid (MAD)',aerolineas:'Iberia / LATAM',duracion:'~18-20 hs',notas:'MAD→GVA.'},{id:'c2',origen:'Buenos Aires (EZE)',via:'Zürich (ZRH)',aerolineas:'Swiss / LATAM',duracion:'~19-22 hs',notas:''}],transfers:[{id:'t1',tipo:'Transfer privado',descripcion:'GVA → Verbier',duracionMin:120,precioAprox:'',contacto:'',web:'',notas:''},{id:'t2',tipo:'Tren + teleférico',descripcion:'GVA→Martigny→Le Châble + gondola',duracionMin:150,precioAprox:'',contacto:'',web:'sbb.ch',notas:''}],movilidadInterna:[{id:'m1',tipo:'Taxi local',nombre:'',contacto:'',web:'',notas:''},{id:'m2',tipo:'Bus gratuito',nombre:'Bus interno Verbier',contacto:'',web:'verbier.ch',notas:''}],notasLogisticas:'Verbier es 2h de Geneva. Picos: febrero y navidad.'},
+   servicios:buildSkeleton([{categoria:'alojamiento',subtipo:'chalet',nombre:'Portfolio WeHostAlps',web:'',contacto:'Gregorio',notas:'⭐ PRIORIDAD.'},{categoria:'ski',subtipo:'instructor',nombre:'Gregorio Ubici (WeHostAlps)',web:'',contacto:'Directo WeHostAlps',precioAprox:'Tarifa WeHostAlps',notas:'⭐ DIFERENCIAL.'},{categoria:'skipass',subtipo:'pass',nombre:'4 Vallées Ski Pass',descripcion:'410 km.',web:'4vallees.ch',precioAprox:'CHF 360-420/semana',notas:''}])},
+
+  {id:5,name:'Madonna di Campiglio / Dolomitas',flag:'🇮🇹',priority:'lifestyle',region:'Trentino, Italia',status:'active',
+   idealClients:['Familias','Parejas','Viajeros que quieren ski + lifestyle italiano'],
+   strengths:['Gastronomía italiana','Paisaje de Dolomitas — único','Hospitalidad italiana cálida','Combinable con Venecia, Milán, Verona'],
+   salesArguments:['Mejor fit cultural con LATAM','Dolomitas = paisaje más fotogénico de Europa','Ski + pasta + vino = experiencia completa','Combinar con Venecia o Milán'],
+   webContent:{headline:'Dolomitas — Los Alpes con alma italiana',description:'Ski en un paisaje sin igual + gastronomía italiana + calidez mediterránea.',tags:['Italia','Gastronomía','Familias','Combinable']},
+   instagramContent:{caption:'Ski de mañana, pasta al mediodía y vino al atardecer. 🇮🇹⛷️',hashtags:'#Dolomites #MadonnadiCampiglio #WeHostAlps #ItalianAlps',contentIdeas:['Foto de Dolomitas al atardecer','Desayuno italiano pre-ski','Guía: Dolomitas + Venecia en 10 días']},
+   notes:'Mejor proyección para familias LATAM.',
+   llegada:{aeropuertos:[{id:'a1',codigo:'MXP',nombre:'Milan Malpensa',tiempoMin:150,notas:'Principal.'},{id:'a2',codigo:'VRN',nombre:'Verona Villafranca',tiempoMin:120,notas:'Más cercano.'},{id:'a3',codigo:'BZO',nombre:'Bolzano',tiempoMin:60,notas:'Solo vuelos europeos.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Madrid (MAD)',aerolineas:'Iberia / LATAM',duracion:'~18-21 hs',notas:'MAD→MXP o VRN.'},{id:'c2',origen:'Buenos Aires (EZE)',via:'Roma (FCO)',aerolineas:'ITA / LATAM',duracion:'~17-20 hs',notas:''},{id:'c3',origen:'São Paulo (GRU)',via:'Lisboa (LIS)',aerolineas:'TAP / LATAM',duracion:'~16-18 hs',notas:''}],transfers:[{id:'t1',tipo:'Transfer privado',descripcion:'MXP → Madonna di Campiglio',duracionMin:150,precioAprox:'',contacto:'',web:'',notas:''},{id:'t2',tipo:'Tren + transfer',descripcion:'MXP → Trento + taxi',duracionMin:180,precioAprox:'',contacto:'',web:'trenitalia.com',notas:''}],movilidadInterna:[{id:'m1',tipo:'Taxi local',nombre:'',contacto:'',web:'',notas:''},{id:'m2',tipo:'Skibus gratuito',nombre:'',contacto:'',web:'skirama.it',notas:''}],notasLogisticas:'Combinar con 2-3 noches en Milán o Verona antes/después del ski.'},
+   servicios:buildSkeleton([{categoria:'alojamiento',subtipo:'chalet',nombre:'Portfolio WeHostAlps',web:'',contacto:'Gregorio',notas:'⭐ PRIORIDAD.'},{categoria:'ski',subtipo:'instructor',nombre:'Gregorio Ubici (WeHostAlps)',web:'',contacto:'Directo WeHostAlps',notas:'⭐ DIFERENCIAL.'},{categoria:'skipass',subtipo:'pass',nombre:'Skirama Dolomiti',descripcion:'150 km. Madonna + Folgarida + Marilleva.',web:'skirama.it',precioAprox:'€260-310/semana',notas:''},{categoria:'extra',subtipo:'actividad',nombre:'Combinado Dolomitas + Venecia',descripcion:'Paquete ski + 2-3 noches Venecia o Milán.',notas:'⭐ Argumento más diferencial para LATAM.'}])},
+
+  {id:6,name:'Megève',flag:'🇫🇷',priority:'boutique',region:'Alta Saboya, Francia',status:'active',
+   idealClients:['Familias de alta gama','Parejas 40+','Repetidores de Courchevel'],
+   strengths:['Pueblo alpino más elegante de Francia','Gastronomía refinada sin masificación','Exclusividad real'],
+   salesArguments:['Megève es lo que Courchevel sería priorizando encanto','El destino favorito de familias parisienses de alta gama','Para repetidores que buscan algo diferente'],
+   webContent:{headline:'Megève — La elegancia alpina sin artificios',description:'La joya discreta de los Alpes franceses. Gastronomía refinada y ambiente familiar.',tags:['Elegancia','Boutique','Repetidores']},
+   instagramContent:{caption:'Hay resorts que impresionan. Y hay lugares que te hacen querer quedarte para siempre. ✨',hashtags:'#Megeve #AlpesFranceses #WeHostAlps #BoutiqueAlps',contentIdeas:['Paseo por el village de Megève','Para repetidores: después de Courchevel Megève']},
+   notes:'Upgrade para repetidores. No competir con Courchevel.',
+   llegada:{aeropuertos:[{id:'a1',codigo:'GVA',nombre:'Geneva International',tiempoMin:60,notas:'El más cercano. Solo 1 hora.'},{id:'a2',codigo:'LYS',nombre:'Lyon Saint-Exupéry',tiempoMin:120,notas:'Alternativa.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Madrid (MAD)',aerolineas:'Iberia / LATAM',duracion:'~18-20 hs',notas:'Solo 1h de transfer al llegar.'}],transfers:[{id:'t1',tipo:'Transfer privado',descripcion:'GVA → Megève',duracionMin:60,precioAprox:'',contacto:'',web:'',notas:'El transfer más corto de todos los destinos.'}],movilidadInterna:[{id:'m1',tipo:'Taxi local',nombre:'',contacto:'',web:'',notas:''}],notasLogisticas:"Ventaja de venta: 'llegás antes que a cualquier otro resort'."},
+   servicios:buildSkeleton([{categoria:'alojamiento',subtipo:'chalet',nombre:'Portfolio WeHostAlps',web:'',contacto:'Gregorio',notas:'⭐ PRIORIDAD.'},{categoria:'ski',subtipo:'instructor',nombre:'Gregorio Ubici (WeHostAlps)',web:'',contacto:'Directo WeHostAlps',notas:'⭐ DIFERENCIAL.'},{categoria:'skipass',subtipo:'pass',nombre:'Évasion Mont-Blanc Pass',descripcion:'445 km. Megève + 5 resorts vecinos.',web:'evasionmontblanc.com',precioAprox:'€270-320/semana',notas:''}])},
+
+  {id:7,name:'Chamonix',flag:'🇫🇷',priority:'aventura',region:'Alta Saboya, Francia',status:'active',
+   idealClients:['Esquiadores avanzados','Amantes del freeride','Aventureros y alpinistas'],
+   strengths:['Mont Blanc','Vallée Blanche','Freeride y off-piste de clase mundial'],
+   salesArguments:["El hogar del alpinismo mundial","La Vallée Blanche: el descenso más icónico","'Esquié en Chamonix' — el status es real"],
+   webContent:{headline:'Chamonix — En la cima del mundo alpino',description:'La capital del alpinismo y el freeride.',tags:['Freeride','Mont Blanc','Avanzados']},
+   instagramContent:{caption:'La Vallée Blanche no es una pista. Es una experiencia de vida. 🏔️',hashtags:'#Chamonix #MontBlanc #WeHostAlps #FreerideAlps',contentIdeas:['Video Vallée Blanche cinematográfico','Testimonio cliente LATAM primer viaje']},
+   notes:'Vender siempre con guía. No para principiantes ni familias estándar.',
+   llegada:{aeropuertos:[{id:'a1',codigo:'GVA',nombre:'Geneva International',tiempoMin:60,notas:'Solo 1 hora.'},{id:'a2',codigo:'LYS',nombre:'Lyon Saint-Exupéry',tiempoMin:150,notas:'Alternativa.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Madrid (MAD)',aerolineas:'Iberia / LATAM',duracion:'~18-20 hs',notas:'MAD→GVA + 1h transfer.'}],transfers:[{id:'t1',tipo:'Transfer privado',descripcion:'GVA → Chamonix',duracionMin:60,precioAprox:'',contacto:'',web:'',notas:''},{id:'t2',tipo:'Bus directo SAT',descripcion:'',duracionMin:90,precioAprox:'',contacto:'',web:'sat-montblanc.com',notas:''}],movilidadInterna:[{id:'m1',tipo:'Bus gratuito',nombre:'Mont-Blanc Express',contacto:'',web:'chamonix.com',notas:'Red gratuita entre sectores.'}],notasLogisticas:'Puede combinarse con 1-2 noches en Ginebra o Annecy al llegar/salir.'},
+   servicios:buildSkeleton([{categoria:'alojamiento',subtipo:'chalet',nombre:'Portfolio WeHostAlps',web:'',contacto:'Gregorio',notas:'⭐ PRIORIDAD.'},{categoria:'ski',subtipo:'instructor',nombre:'Gregorio Ubici (WeHostAlps)',web:'',contacto:'Directo WeHostAlps',notas:'⭐ DIFERENCIAL.'},{categoria:'ski',subtipo:'guia',nombre:'Compagnie des Guides de Chamonix',descripcion:'Fundada en 1821.',web:'chamonix-guides.com',notas:'⭐ OBLIGATORIO para Vallée Blanche y off-piste.'},{categoria:'skipass',subtipo:'pass',nombre:'Mont-Blanc Unlimited',descripcion:'Todos los sectores + Courmayeur (Italia).',web:'montblanc-pass.com',precioAprox:'€320-380/semana',notas:''},{categoria:'extra',subtipo:'actividad',nombre:'Vallée Blanche — La Experiencia',descripcion:'20km de descenso off-piste por el glaciar.',notas:'⭐ El producto estrella de Chamonix.'}])},
+
+  {id:8,name:'Kitzbühel',flag:'🇦🇹',priority:'secundario',region:'Tirol, Austria',status:'on-request',
+   idealClients:['Clientes repetidores','Amantes de la cultura alpina austriaca'],
+   strengths:['Pueblo medieval más pintoresco','Hahnenkamm — enero','Gastronomía tirolesa única'],
+   salesArguments:['El destino que conocen los que conocen los Alpes','Hahnenkamm: el evento de ski más icónico','Para los que ya hicieron Francia/Suiza'],
+   webContent:{headline:'Kitzbühel — El corazón tirolés de los Alpes',description:'Para quienes ya conocen los Alpes y buscan algo más auténtico.',tags:['Austria','Cultura alpina','Repetidores']},
+   instagramContent:{caption:'Los que conocen los Alpes dicen Kitzbühel. 🏔️',hashtags:'#Kitzbuehel #Tirol #WeHostAlps #AustrianAlps',contentIdeas:['Evento Hahnenkamm enero','Pueblo medieval en invierno']},
+   notes:'Activar para clientes que ya viajaron a Francia/Suiza.',
+   llegada:{aeropuertos:[{id:'a1',codigo:'INN',nombre:'Innsbruck Airport',tiempoMin:60,notas:'El más cercano.'},{id:'a2',codigo:'MUC',nombre:'Munich International',tiempoMin:90,notas:'Más vuelos internacionales.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Frankfurt (FRA)',aerolineas:'Lufthansa / LATAM',duracion:'~19-22 hs',notas:'FRA→INN o MUC.'},{id:'c2',origen:'Buenos Aires (EZE)',via:'Madrid (MAD)',aerolineas:'Iberia',duracion:'~19-22 hs',notas:''}],transfers:[{id:'t1',tipo:'Transfer privado',descripcion:'MUC → Kitzbühel',duracionMin:90,precioAprox:'',contacto:'',web:'',notas:''},{id:'t2',tipo:'Tren directo',descripcion:'Innsbruck → Kitzbühel',duracionMin:70,precioAprox:'',contacto:'',web:'oebb.at',notas:''}],movilidadInterna:[{id:'m1',tipo:'Taxi local',nombre:'',contacto:'',web:'',notas:''}],notasLogisticas:'Combinar con 1-2 noches en Munich.'},
+   servicios:buildSkeleton([{categoria:'skipass',subtipo:'pass',nombre:'KitzSki Pass',descripcion:'170 km. Kitzbühel + Kirchberg.',web:'kitzski.at',precioAprox:'€320-380/semana',notas:''},{categoria:'extra',subtipo:'actividad',nombre:'Hahnenkamm (enero)',descripcion:'La bajada más peligrosa del mundo.',web:'hahnenkamm.com',notas:'⭐ Si el cliente viaja en enero.'}])},
+
+  {id:9,name:'St. Anton am Arlberg',flag:'🇦🇹',priority:'expert',region:'Tirol, Austria',status:'on-request',
+   idealClients:['Esquiadores avanzados','Freeriders','Grupos sporty'],
+   strengths:['Meca mundial del freeride','Après-ski austríaco más festivo','Cuna del esquí alpino moderno'],
+   salesArguments:['La meca del freeride europeo','Mooserwirt: après-ski legendario','Para los que quieren el siguiente nivel'],
+   webContent:{headline:'St. Anton — La cuna del esquí alpino moderno',description:'La meca del off-piste europeo y el après-ski más legendario.',tags:['Expert','Off-piste','Arlberg']},
+   instagramContent:{caption:'St. Anton no se explica. Se esquía. 🎿',hashtags:'#StAnton #Arlberg #WeHostAlps #FreerideLife',contentIdeas:['Reel de off-piste puro','El Mooserwirt']},
+   notes:'Solo para clientes avanzados.',
+   llegada:{aeropuertos:[{id:'a1',codigo:'INN',nombre:'Innsbruck Airport',tiempoMin:90,notas:'El más cercano.'},{id:'a2',codigo:'ZRH',nombre:'Zürich International',tiempoMin:150,notas:'Tren directo Arlberg Express.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Zürich (ZRH)',aerolineas:'Swiss / LATAM',duracion:'~19-22 hs',notas:'Swiss directo + tren Arlberg Express (2.5h).'}],transfers:[{id:'t1',tipo:'Tren Arlberg Express',descripcion:'ZRH → St. Anton directo',duracionMin:150,precioAprox:'',contacto:'',web:'sbb.ch',notas:'⭐ La opción más cómoda y espectacular.'},{id:'t2',tipo:'Transfer privado',descripcion:'INN → St. Anton',duracionMin:90,precioAprox:'',contacto:'',web:'',notas:''}],movilidadInterna:[{id:'m1',tipo:'Bus gratuito',nombre:'Arlberg Shuttle',contacto:'',web:'arlberg.com',notas:'Conecta St. Anton, Lech y Zürs.'}],notasLogisticas:'El tren Arlberg Express desde Zürich es parte de la experiencia.'},
+   servicios:buildSkeleton([{categoria:'skipass',subtipo:'pass',nombre:'Arlberg Ski Pass',descripcion:'305 km. St. Anton + Lech + Zürs + St. Christoph.',web:'arlberg.com',precioAprox:'€380-440/semana',notas:''}])},
+
+  {id:10,name:'Garmisch-Partenkirchen',flag:'🇩🇪',priority:'addon',region:'Baviera, Alemania',status:'on-request',
+   idealClients:['Clientes con itinerario en Múnich','Familias con niños pequeños'],
+   strengths:['Zugspitze — punto más alto de Alemania','90 minutos de Múnich','Más económico que Francia/Suiza'],
+   salesArguments:['Perfecta combinación con Munich','Precio accesible — primer contacto con Alpes','Ambiente bávaro 100% auténtico'],
+   webContent:{headline:'Garmisch — Alpes bávaros, primera experiencia',description:'La puerta de entrada a los Alpes desde Múnich.',tags:['Alemania','Múnich','Accesible']},
+   instagramContent:{caption:'Los Alpes empiezan aquí. Múnich a solo 90 minutos. 🏔️🍺',hashtags:'#Garmisch #Zugspitze #BavarianAlps #WeHostAlps',contentIdeas:['Itinerario Bavaria: Múnich + Garmisch','La Zugspitze: cima de Alemania']},
+   notes:'No promocionar como destino principal. Solo cuando ya hay plan Múnich.',
+   llegada:{aeropuertos:[{id:'a1',codigo:'MUC',nombre:'Munich International',tiempoMin:90,notas:'Único aeropuerto relevante.'}],conexionesLATAM:[{id:'c1',origen:'Buenos Aires (EZE)',via:'Frankfurt (FRA)',aerolineas:'Lufthansa / LATAM',duracion:'~19-22 hs',notas:'FRA→MUC frecuente.'}],transfers:[{id:'t1',tipo:'Tren directo',descripcion:'Munich HBF → Garmisch (sale cada hora)',duracionMin:80,precioAprox:'',contacto:'',web:'bahn.de',notas:'Muy cómodo y económico.'},{id:'t2',tipo:'Transfer privado',descripcion:'MUC → Garmisch',duracionMin:90,precioAprox:'',contacto:'',web:'',notas:''}],movilidadInterna:[{id:'m1',tipo:'Bus local',nombre:'RVO Bus Garmisch',contacto:'',web:'rvo-bus.de',notas:''}],notasLogisticas:'Vender siempre como combo Munich + Garmisch.'},
+   servicios:buildSkeleton([{categoria:'skipass',subtipo:'pass',nombre:'Zugspitze Arena Pass',descripcion:'60 km. El ski pass más económico de todos los destinos.',web:'zugspitze.de',precioAprox:'€200-240/semana',notas:''},{categoria:'extra',subtipo:'actividad',nombre:'Zugspitze (2962m)',descripcion:'Punto más alto de Alemania. También para no esquiadores.',web:'zugspitze.de',notas:'Ideal grupos con no esquiadores.'}])}
+];
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let state = {
+  destinations: [],
+  selectedId: 1,
+  editMode: false,
+  editData: null,
+  activeTab: 'overview',
+  filterStatus: 'all',
+  openCats: {alojamiento:true},
+  saveStatus: 'idle',
+  showEmpty: false
+};
+let db;
+
+// ═══════════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════════
+function checkPassword() {
+  const val = document.getElementById('pw-input').value;
+  if(val === APP_PASSWORD) {
+    sessionStorage.setItem('wha_auth','1');
+    document.getElementById('pw-screen').style.display = 'none';
+    document.getElementById('loading').classList.add('visible');
+    initApp();
+  } else {
+    document.getElementById('pw-error').textContent = 'Contraseña incorrecta.';
+    document.getElementById('pw-input').focus();
+  }
+}
+document.getElementById('pw-input').addEventListener('keydown', e => { if(e.key==='Enter') checkPassword(); });
+
+function logout() {
+  sessionStorage.removeItem('wha_auth');
+  location.reload();
+}
+
+// ═══════════════════════════════════════════════
+// SUPABASE
+// ═══════════════════════════════════════════════
+async function initApp() {
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  await loadData();
+  document.getElementById('loading').classList.remove('visible');
+  document.getElementById('app').classList.add('visible');
+  render();
+  // Real-time sync
+  db.channel('destinations').on('postgres_changes',{event:'*',schema:'public',table:'destinations'}, () => {
+    if(!state.editMode) loadData().then(render);
+  }).subscribe();
+}
+
+async function loadData() {
+  const {data, error} = await db.from('destinations').select('*').order('dest_id');
+  if(error) { console.error('Supabase load error:', error); return; }
+  if(!data || data.length === 0) {
+    await seedData();
+  } else {
+    state.destinations = data.map(r => r.data);
+  }
+}
+
+async function seedData() {
+  const rows = DEFAULT_DESTINATIONS.map(d => ({dest_id: d.id, data: d}));
+  const {error} = await db.from('destinations').upsert(rows);
+  if(!error) state.destinations = DEFAULT_DESTINATIONS;
+  else console.error('Seed error:', error);
+}
+
+async function saveDestination(dest) {
+  state.saveStatus = 'saving';
+  updateSaveStatus();
+  const {error} = await db.from('destinations').upsert({dest_id: dest.id, data: dest, updated_at: new Date().toISOString()});
+  if(error) {
+    state.saveStatus = 'error';
+    console.error('Save error:', error);
+  } else {
+    state.saveStatus = 'saved';
+    setTimeout(() => { state.saveStatus = 'idle'; updateSaveStatus(); }, 2500);
+  }
+  updateSaveStatus();
+}
+
+function updateSaveStatus() {
+  const el = document.getElementById('save-status');
+  if(state.saveStatus === 'idle') { el.style.display='none'; return; }
+  el.style.display = 'inline';
+  el.className = 'save-badge ' + state.saveStatus;
+  el.textContent = state.saveStatus === 'saving' ? '↑ Guardando…' : state.saveStatus === 'saved' ? '✓ Guardado' : '⚠ Error';
+}
+
+// ═══════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════
+function cur() { return state.editMode ? state.editData : state.destinations.find(d=>d.id===state.selectedId); }
+function pc(d) { return PC[(d||cur())?.priority] || PC.addon; }
+function sc(d) { return SC[(d||cur())?.status] || SC['on-request']; }
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function h(s) { return esc(s); }
+
+// ═══════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════
+function render() {
+  renderSidebar();
+  renderHeader();
+  renderTabs();
+  renderContent();
+}
+
+function renderSidebar() {
+  const f = state.filterStatus;
+  const dests = f==='all' ? state.destinations : state.destinations.filter(d=>d.status===f);
+  document.getElementById('sidebar-filter').value = f;
+  let html = '';
+  dests.forEach(d => {
+    const p = PC[d.priority]||PC.addon;
+    const isActive = d.id === state.selectedId;
+    html += `<div class="dest-item${isActive?' active':''}" style="border-left-color:${isActive?p.color:'transparent'}" onclick="selectDest(${d.id})">
+      <div class="dest-item-row"><span class="dest-flag">${h(d.flag)}</span><span class="dest-name">${h(d.name)}</span></div>
+      <span class="priority-pill" style="background:${p.bg};color:${p.tc}">${h(p.label)}</span>
+    </div>`;
+  });
+  document.getElementById('sidebar-list').innerHTML = html;
+  document.getElementById('sidebar-count').textContent = `${state.destinations.length} destinos`;
+}
+
+function renderHeader() {
+  const d = cur(); if(!d) return;
+  const p = pc(); const s = sc();
+  let nameHtml = state.editMode
+    ? `<input value="${h(state.editData.flag)}" onchange="uf('flag',this.value)" style="width:36px;font-size:17px;text-align:center"> <input value="${h(state.editData.name)}" onchange="uf('name',this.value)" style="font-size:14px;font-weight:500;min-width:160px">`
+    : `<span class="dest-name-lg">${h(d.name)}</span>`;
+  let badgeHtml = state.editMode
+    ? `<select onchange="uf('priority',this.value)">${Object.entries(PC).map(([k,v])=>`<option value="${k}"${d.priority===k?' selected':''}>${v.label}</option>`).join('')}</select>
+       <select onchange="uf('status',this.value)"><option value="active"${d.status==='active'?' selected':''}>Activo</option><option value="on-request"${d.status==='on-request'?' selected':''}>On Request</option></select>
+       <input value="${h(d.region)}" onchange="uf('region',this.value)" placeholder="Región">`
+    : `<span class="badge" style="background:${p.bg};color:${p.tc}">${p.label}</span>
+       <span class="badge" style="background:${s.bg};color:${s.tc}">${s.label}</span>
+       <span class="badge badge-gray">${h(d.region)}</span>`;
+  let btnHtml = state.editMode
+    ? `<button class="btn-save" onclick="saveEdit()">✓ Guardar</button><button class="btn-cancel" onclick="cancelEdit()">✕ Cancelar</button>`
+    : `<button class="btn-edit" onclick="startEdit()"><i class="ti ti-edit"></i> Editar</button><button class="btn-delete" onclick="deleteDest()"><i class="ti ti-trash"></i></button>`;
+  document.getElementById('dest-header').innerHTML = `
+    <div class="dest-header-left">
+      <div class="dest-header-name-row"><span class="dest-flag-lg">${h(d.flag)}</span>${nameHtml}</div>
+      <div class="dest-badges">${badgeHtml}</div>
+    </div>
+    <div class="dest-header-right">${btnHtml}</div>`;
+}
+
+function renderTabs() {
+  const d = cur(); if(!d) return;
+  const servs = d.servicios||[];
+  const filled = servs.filter(s=>s.nombre).length;
+  const tabs = ['overview','llegada','servicios','ventas','web','instagram'];
+  const labels = {overview:'Resumen',llegada:'Llegada',servicios:'Servicios',ventas:'Ventas',web:'Web',instagram:'Instagram'};
+  let html = tabs.map(t => {
+    let extra = '';
+    if(t==='servicios') {
+      const total=servs.length;
+      const bg = filled===total ? '#EAF3DE' : '#FAEEDA';
+      const tc = filled===total ? '#3B6D11' : '#7a3e00';
+      extra = `<span class="tab-count" style="background:${bg};color:${tc}">${filled}/${total}</span>`;
+    }
+    return `<button class="tab-btn${state.activeTab===t?' active':''}" onclick="setTab('${t}')">${labels[t]}${extra}</button>`;
+  }).join('');
+  document.getElementById('tabs').innerHTML = html;
+}
+
+function renderContent() {
+  const d = cur(); if(!d) return;
+  const tab = state.activeTab;
+  let html = '';
+  if(tab==='overview') html = renderOverview(d);
+  else if(tab==='llegada') html = renderLlegada(d);
+  else if(tab==='servicios') html = renderServicios(d);
+  else if(tab==='ventas') html = renderVentas(d);
+  else if(tab==='web') html = renderWeb(d);
+  else if(tab==='instagram') html = renderInstagram(d);
+  document.getElementById('content').innerHTML = html;
+  // Attach accordion listeners
+  document.querySelectorAll('.acc-header').forEach(el => {
+    el.addEventListener('click', (e) => {
+      if(e.target.closest('.acc-add-btn')) return;
+      const cat = el.dataset.cat;
+      state.openCats[cat] = !state.openCats[cat];
+      renderContent();
+    });
+  });
+}
+
+// ── OVERVIEW ──
+function renderOverview(d) {
+  const p = pc(d);
+  const editListItems = (field, label) => {
+    if(!state.editMode) return (d[field]||[]).map((s,i) => {
+      if(field==='idealClients') return `<span class="tag" style="background:${p.bg};color:${p.tc}">${h(s)}</span>`;
+      return `<div style="display:flex;gap:6px;margin-bottom:5px;align-items:flex-start"><span style="color:#3B6D11;flex-shrink:0;margin-top:1px">✓</span><span style="font-size:12px;line-height:1.4">${h(s)}</span></div>`;
+    }).join('');
+    return (state.editData[field]||[]).map((s,i) =>
+      `<div class="edit-row"><input value="${h(s)}" onchange="ul('${field}',${i},this.value)"><button class="rm-btn" onclick="rl('${field}',${i})">✕</button></div>`
+    ).join('') + `<button class="add-btn" onclick="al('${field}')">+ Agregar</button>`;
+  };
+  return `<div class="card-grid">
+    <div class="card"><div class="card-label">Fortalezas</div>${editListItems('strengths')}</div>
+    <div class="card"><div class="card-label">Perfil de cliente</div>${editListItems('idealClients')}</div>
+    <div class="card full"><div class="card-label">Notas operativas</div>
+      ${state.editMode
+        ? `<textarea onchange="uf('notes',this.value)" style="width:100%;min-height:50px">${h(d.notes)}</textarea>`
+        : `<div style="font-size:12px;line-height:1.6;padding:7px 9px;background:var(--bg2);border-radius:6px">${h(d.notes||'—')}</div>`}
+    </div>
+  </div>`;
+}
+
+// ── LLEGADA ──
+function renderLlegada(d) {
+  const l = d.llegada||{aeropuertos:[],conexionesLATAM:[],transfers:[],movilidadInterna:[],notasLogisticas:''};
+  const em = state.editMode;
+  const addBtn = (f, lbl) => em ? `<button onclick="addLI('${f}')" style="font-size:10px;padding:2px 7px">+ ${lbl}</button>` : '';
+
+  // Aeropuertos
+  let aeroHtml = l.aeropuertos.map(a => em
+    ? `<div class="airport-card" style="position:relative">
+        <button onclick="rmLI('aeropuertos','${a.id}')" style="position:absolute;top:4px;right:4px;font-size:9px;padding:1px 4px;color:var(--red)">✕</button>
+        <div class="edit-block" style="padding-right:16px">
+          <input value="${h(a.codigo)}" onchange="updLI('aeropuertos','${a.id}','codigo',this.value)" placeholder="Código" style="width:65px;font-size:13px;font-weight:500">
+          <input value="${h(a.nombre)}" onchange="updLI('aeropuertos','${a.id}','nombre',this.value)" placeholder="Nombre">
+          <input value="${a.tiempoMin}" onchange="updLI('aeropuertos','${a.id}','tiempoMin',+this.value)" placeholder="Min" style="width:65px" type="number">
+          <input value="${h(a.notas)}" onchange="updLI('aeropuertos','${a.id}','notas',this.value)" placeholder="Notas">
+        </div></div>`
+    : `<div class="airport-card">
+        <div class="airport-code">${h(a.codigo)}</div>
+        <div class="airport-name">${h(a.nombre)}</div>
+        <div class="airport-time">${Math.round(a.tiempoMin/60*10)/10}h transfer</div>
+        ${a.notas ? `<div style="font-size:11px;color:var(--text2);line-height:1.4">${h(a.notas)}</div>` : ''}
+      </div>`
+  ).join('');
+
+  // Conexiones
+  let connHtml = l.conexionesLATAM.map(c => em
+    ? `<div class="conn-row" style="position:relative">
+        <button onclick="rmLI('conexionesLATAM','${c.id}')" style="position:absolute;top:4px;right:4px;font-size:9px;padding:1px 4px;color:var(--red)">✕</button>
+        <div class="edit-block" style="flex:1">
+          <input value="${h(c.origen)}" onchange="updLI('conexionesLATAM','${c.id}','origen',this.value)" placeholder="Origen" style="font-weight:500">
+          <div class="form-row"><input value="${h(c.via)}" onchange="updLI('conexionesLATAM','${c.id}','via',this.value)" placeholder="Vía"><input value="${h(c.aerolineas)}" onchange="updLI('conexionesLATAM','${c.id}','aerolineas',this.value)" placeholder="Aerolíneas"><input value="${h(c.duracion)}" onchange="updLI('conexionesLATAM','${c.id}','duracion',this.value)" placeholder="Duración" style="width:80px"></div>
+          <input value="${h(c.notas)}" onchange="updLI('conexionesLATAM','${c.id}','notas',this.value)" placeholder="Notas">
+        </div></div>`
+    : `<div class="conn-row">
+        <i class="ti ti-plane" style="font-size:15px;color:var(--text2);flex-shrink:0;margin-top:1px"></i>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:2px">
+            <span style="font-size:12px;font-weight:500">${h(c.origen)}</span>
+            <div style="display:flex;gap:4px;align-items:center">
+              <span style="font-size:10px;background:#FAEEDA;color:#412402;padding:2px 5px;border-radius:4px">${h(c.via)}</span>
+              <span style="font-size:10px;color:var(--text2)">${h(c.duracion)}</span>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--text2)">${h(c.aerolineas)}</div>
+          ${c.notas ? `<div style="font-size:11px;color:var(--text2);font-style:italic">${h(c.notas)}</div>` : ''}
+        </div></div>`
+  ).join('');
+
+  // Transfers
+  let transHtml = l.transfers.map(t => em
+    ? `<div class="transfer-row" style="position:relative">
+        <button onclick="rmLI('transfers','${t.id}')" style="position:absolute;top:4px;right:4px;font-size:9px;padding:1px 4px;color:var(--red)">✕</button>
+        <div class="edit-block" style="flex:1">
+          <input value="${h(t.tipo)}" onchange="updLI('transfers','${t.id}','tipo',this.value)" placeholder="Tipo" style="font-weight:500">
+          <input value="${h(t.descripcion)}" onchange="updLI('transfers','${t.id}','descripcion',this.value)" placeholder="Descripción">
+          <div class="form-row">
+            <input value="${h(t.precioAprox)}" onchange="updLI('transfers','${t.id}','precioAprox',this.value)" placeholder="Precio">
+            <input value="${h(t.contacto)}" onchange="updLI('transfers','${t.id}','contacto',this.value)" placeholder="Contacto">
+            <input value="${h(t.web)}" onchange="updLI('transfers','${t.id}','web',this.value)" placeholder="Web">
+          </div>
+          <input value="${h(t.notas)}" onchange="updLI('transfers','${t.id}','notas',this.value)" placeholder="Notas">
+        </div></div>`
+    : `<div class="transfer-row">
+        <i class="ti ti-arrow-right" style="font-size:13px;color:var(--text2);flex-shrink:0;margin-top:3px"></i>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;margin-bottom:2px">
+            <span style="font-size:12px;font-weight:500">${h(t.tipo)||'<span class="empty">Pendiente</span>'}</span>
+            ${t.precioAprox ? `<span style="font-size:10px;color:var(--green);background:#EAF3DE;padding:2px 5px;border-radius:4px">${h(t.precioAprox)}</span>` : ''}
+          </div>
+          ${t.descripcion ? `<div style="font-size:11px;color:var(--text2);margin-bottom:2px">${h(t.descripcion)}</div>` : ''}
+          <div style="display:flex;gap:7px;flex-wrap:wrap">
+            ${t.contacto ? `<span style="font-size:10px;color:var(--text2)">📞 ${h(t.contacto)}</span>` : '<span class="empty">📞 Pendiente</span>'}
+            ${t.web ? `<span style="font-size:10px;color:var(--blue)">🌐 ${h(t.web)}</span>` : ''}
+          </div>
+          ${t.notas ? `<div style="font-size:11px;color:var(--orange);background:#FAEEDA;padding:3px 7px;border-radius:4px;margin-top:4px">${h(t.notas)}</div>` : ''}
+        </div></div>`
+  ).join('');
+
+  // Movilidad
+  let movHtml = l.movilidadInterna.map(m => em
+    ? `<div class="mobility-card" style="position:relative">
+        <button onclick="rmLI('movilidadInterna','${m.id}')" style="position:absolute;top:4px;right:4px;font-size:9px;padding:1px 4px;color:var(--red)">✕</button>
+        <div class="edit-block" style="padding-right:16px">
+          <input value="${h(m.tipo)}" onchange="updLI('movilidadInterna','${m.id}','tipo',this.value)" placeholder="Tipo" style="font-weight:500">
+          <input value="${h(m.nombre)}" onchange="updLI('movilidadInterna','${m.id}','nombre',this.value)" placeholder="Nombre">
+          <input value="${h(m.contacto)}" onchange="updLI('movilidadInterna','${m.id}','contacto',this.value)" placeholder="Contacto/Tel">
+          <input value="${h(m.web)}" onchange="updLI('movilidadInterna','${m.id}','web',this.value)" placeholder="Web">
+          <input value="${h(m.notas)}" onchange="updLI('movilidadInterna','${m.id}','notas',this.value)" placeholder="Notas">
+        </div></div>`
+    : `<div class="mobility-card">
+        <div style="font-size:10px;color:var(--text2);margin-bottom:1px">${h(m.tipo)}</div>
+        <div style="font-size:12px;font-weight:500;margin-bottom:3px">${h(m.nombre)||'<span class="empty">Pendiente</span>'}</div>
+        ${m.contacto ? `<div style="font-size:11px;color:var(--text2)">📞 ${h(m.contacto)}</div>` : '<div class="empty">📞 Pendiente</div>'}
+        ${m.web ? `<div style="font-size:11px;color:var(--blue)">🌐 ${h(m.web)}</div>` : ''}
+        ${m.notas ? `<div style="font-size:11px;color:var(--text2);margin-top:3px;line-height:1.4">${h(m.notas)}</div>` : ''}
+      </div>`
+  ).join('');
+
+  return `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+        <div style="display:flex;align-items:center;gap:5px"><i class="ti ti-plane-arrival" style="font-size:14px;color:var(--text2)"></i><span class="card-label" style="margin:0">Aeropuertos gateway</span></div>
+        ${addBtn('aeropuertos','Agregar')}
+      </div>
+      <div class="airport-grid">${aeroHtml}</div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+        <div style="display:flex;align-items:center;gap:5px"><i class="ti ti-world" style="font-size:14px;color:var(--text2)"></i><span class="card-label" style="margin:0">Conexiones desde LATAM</span></div>
+        ${addBtn('conexionesLATAM','Agregar')}
+      </div>
+      ${connHtml}
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+        <div style="display:flex;align-items:center;gap:5px"><i class="ti ti-car" style="font-size:14px;color:var(--text2)"></i><span class="card-label" style="margin:0">Transfers aeropuerto → destino</span></div>
+        ${addBtn('transfers','Agregar')}
+      </div>
+      ${transHtml}
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+        <div style="display:flex;align-items:center;gap:5px"><i class="ti ti-map-pin" style="font-size:14px;color:var(--text2)"></i><span class="card-label" style="margin:0">Movilidad interna</span></div>
+        ${addBtn('movilidadInterna','Agregar')}
+      </div>
+      <div class="mobility-grid">${movHtml}</div>
+    </div>
+    ${l.notasLogisticas||em ? `
+    <div class="nota-box">
+      <div style="display:flex;gap:6px">
+        <i class="ti ti-info-circle" style="font-size:14px;color:var(--orange);margin-top:1px;flex-shrink:0"></i>
+        <div style="flex:1">
+          <div style="font-size:10px;font-weight:500;color:var(--orange);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Notas logísticas clave</div>
+          ${em ? `<textarea onchange="uf('llegada.notasLogisticas',this.value)" style="width:100%;min-height:45px;background:rgba(255,255,255,0.7)">${h(l.notasLogisticas)}</textarea>`
+              : `<div style="font-size:12px;color:var(--orange);line-height:1.6">${h(l.notasLogisticas)}</div>`}
+        </div>
+      </div>
+    </div>` : ''}`;
+}
+
+// ── SERVICIOS ──
+function renderServicios(d) {
+  const servs = (state.editMode ? state.editData : d).servicios||[];
+  const filled = servs.filter(s=>s.nombre).length;
+  const total = servs.length;
+  let html = `<div class="services-summary">
+    <span style="font-size:11px;color:var(--text2)"><span style="font-weight:500;color:var(--text)">${filled} de ${total}</span> servicios completados</span>
+    <label class="toggle-empty"><input type="checkbox" ${state.showEmpty?'checked':''} onchange="state.showEmpty=this.checked;renderContent()"> Mostrar casillas vacías</label>
+  </div>`;
+  Object.entries(CATS).forEach(([catKey, cc]) => {
+    const all = servs.filter(s=>s.categoria===catKey);
+    const items = (state.showEmpty||state.editMode) ? all : all.filter(s=>s.nombre);
+    const filledCat = all.filter(s=>s.nombre).length;
+    const isOpen = !!state.openCats[catKey];
+    const countBg = filledCat===all.length ? '#EAF3DE' : '#FAEEDA';
+    const countTc = filledCat===all.length ? '#3B6D11' : '#7a3e00';
+    html += `<div class="accordion">
+      <div class="acc-header" data-cat="${catKey}" style="${isOpen?'background:'+cc.bg:''}">
+        <div class="acc-header-left">
+          <i class="${cc.icon} acc-icon" style="color:${cc.tc}"></i>
+          <span class="acc-label" style="color:${cc.tc}">${cc.label}</span>
+          <span class="acc-count" style="background:${countBg};color:${countTc}">${filledCat}/${all.length}</span>
+        </div>
+        <div class="acc-header-right">
+          ${state.editMode ? `<button class="acc-add-btn" onclick="addSrv('${catKey}')" style="color:${cc.tc};border-color:${cc.tc}">+ Agregar</button>` : ''}
+          <i class="ti ti-chevron-down acc-chevron${isOpen?' open':''}"></i>
+        </div>
+      </div>
+      <div class="acc-body${isOpen?' open':''}">
+        ${items.length===0 ? `<div class="no-items">${state.editMode?"Clic en '+ Agregar' para añadir.":state.showEmpty?"Sin casillas en esta categoría.":"Sin servicios completados aún."}</div>` : ''}
+        ${items.map(item => {
+          const isEmpty = !item.nombre;
+          if(state.editMode) return `<div class="service-item" style="position:relative">
+            <button class="service-rm-btn" onclick="rmSrv('${item.id}')">✕</button>
+            <div class="edit-block">
+              <div class="form-row">
+                <input value="${h(item.nombre)}" onchange="updSrv('${item.id}','nombre',this.value)" placeholder="Nombre" style="font-weight:500">
+                <select onchange="updSrv('${item.id}','subtipo',this.value)"><option value="">Subtipo…</option>${Object.entries(SUB).map(([k,v])=>`<option value="${k}"${item.subtipo===k?' selected':''}>${v}</option>`).join('')}</select>
+              </div>
+              <textarea onchange="updSrv('${item.id}','descripcion',this.value)" placeholder="Descripción" style="min-height:36px">${h(item.descripcion)}</textarea>
+              <div class="form-row">
+                <input value="${h(item.web)}" onchange="updSrv('${item.id}','web',this.value)" placeholder="Web">
+                <input value="${h(item.contacto)}" onchange="updSrv('${item.id}','contacto',this.value)" placeholder="Contacto">
+                <input value="${h(item.precioAprox)}" onchange="updSrv('${item.id}','precioAprox',this.value)" placeholder="Precio aprox">
+              </div>
+              <input value="${h(item.notas)}" onchange="updSrv('${item.id}','notas',this.value)" placeholder="Notas internas">
+            </div></div>`;
+          return `<div class="service-item${isEmpty?' empty-slot':''}">
+            <div class="service-item-head">
+              <div style="display:flex;align-items:center;gap:5px">
+                ${isEmpty ? `<span class="empty">[${SUB[item.subtipo]||'Por completar'}]</span>`
+                          : `<span class="service-name">${h(item.nombre)}</span>`}
+                ${!isEmpty && item.subtipo ? `<span class="priority-pill" style="background:${cc.bg};color:${cc.tc}">${SUB[item.subtipo]||item.subtipo}</span>` : ''}
+              </div>
+              ${item.precioAprox ? `<span class="service-price">${h(item.precioAprox)}</span>` : ''}
+            </div>
+            ${item.descripcion ? `<div class="service-desc">${h(item.descripcion)}</div>` : ''}
+            <div class="service-links">
+              ${item.web ? `<span class="service-link">🌐 ${h(item.web)}</span>` : ''}
+              ${item.contacto ? `<span style="font-size:10px;color:var(--text2)">📞 ${h(item.contacto)}</span>` : ''}
+            </div>
+            ${item.notas ? `<div class="service-note">${h(item.notas)}</div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  });
+  return html;
+}
+
+// ── VENTAS ──
+function renderVentas(d) {
+  const p = pc(d);
+  const items = (state.editMode ? state.editData : d).salesArguments||[];
+  return `<div class="card">
+    <div class="card-label">Argumentos de venta</div>
+    ${state.editMode
+      ? items.map((s,i) => `<div class="edit-row"><span style="color:var(--text2);min-width:16px;padding-top:5px">${i+1}.</span><input value="${h(s)}" onchange="ul('salesArguments',${i},this.value)"><button class="rm-btn" onclick="rl('salesArguments',${i})">✕</button></div>`).join('')
+        + `<button class="add-btn" onclick="al('salesArguments')">+ Agregar</button>`
+      : items.map((s,i) => `<div style="display:flex;gap:8px;margin-bottom:8px;padding:8px 10px;background:var(--bg2);border-radius:8px;align-items:flex-start">
+          <span style="font-size:11px;font-weight:500;color:${p.tc};background:${p.bg};border-radius:4px;padding:1px 6px;min-width:18px;text-align:center;flex-shrink:0">${i+1}</span>
+          <span style="font-size:12px;line-height:1.6">${h(s)}</span>
+        </div>`).join('')}
+  </div>`;
+}
+
+// ── WEB ──
+function renderWeb(d) {
+  const p = pc(d);
+  const w = (state.editMode ? state.editData : d).webContent||{headline:'',description:'',tags:[]};
+  return `<div class="card">
+    <div class="card-label">Contenido landing page</div>
+    <div style="margin-bottom:12px">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:4px">Headline</div>
+      ${state.editMode ? `<input value="${h(w.headline)}" onchange="uf('webContent.headline',this.value)" style="width:100%;font-size:14px;font-weight:500">`
+                       : `<div style="font-size:14px;font-weight:500">${h(w.headline)}</div>`}
+    </div>
+    <div style="margin-bottom:12px">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:4px">Descripción</div>
+      ${state.editMode ? `<textarea onchange="uf('webContent.description',this.value)" style="width:100%;min-height:60px">${h(w.description)}</textarea>`
+                       : `<div style="font-size:12px;line-height:1.7;padding:9px 11px;background:var(--bg2);border-radius:6px">${h(w.description)}</div>`}
+    </div>
+    <div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:5px">Tags web</div>
+      <div>${(w.tags||[]).map(t=>`<span class="tag" style="background:${p.bg};color:${p.tc}">${h(t)}</span>`).join('')}</div>
+    </div>
+  </div>`;
+}
+
+// ── INSTAGRAM ──
+function renderInstagram(d) {
+  const ig = (state.editMode ? state.editData : d).instagramContent||{caption:'',hashtags:'',contentIdeas:[]};
+  return `<div class="card" style="margin-bottom:11px">
+    <div class="card-label">Caption sugerido</div>
+    ${state.editMode ? `<textarea onchange="uf('instagramContent.caption',this.value)" style="width:100%;min-height:60px">${h(ig.caption)}</textarea>`
+                     : `<div style="font-size:13px;line-height:1.7;padding:9px 11px;background:var(--bg2);border-radius:6px;font-style:italic">${h(ig.caption)}</div>`}
+    <div style="margin-top:10px">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:3px">Hashtags</div>
+      ${state.editMode ? `<input value="${h(ig.hashtags)}" onchange="uf('instagramContent.hashtags',this.value)" style="width:100%">`
+                       : `<div style="font-size:12px;color:var(--blue);line-height:1.7">${h(ig.hashtags)}</div>`}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">Ideas de contenido</div>
+    ${(ig.contentIdeas||[]).map(idea=>`<div style="display:flex;gap:7px;margin-bottom:6px;align-items:flex-start">
+      <span style="color:var(--text2);margin-top:2px;flex-shrink:0">▸</span>
+      <span style="font-size:12px;line-height:1.5">${h(idea)}</span>
+    </div>`).join('')}
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════
+// EVENT HANDLERS
+// ═══════════════════════════════════════════════
+function selectDest(id) {
+  if(state.editMode) { if(!confirm('¿Descartar cambios sin guardar?')) return; cancelEdit(); }
+  state.selectedId = id;
+  state.activeTab = 'overview';
+  render();
+}
+function setTab(t) { state.activeTab = t; renderTabs(); renderContent(); }
+function onFilterChange() { state.filterStatus = document.getElementById('sidebar-filter').value; renderSidebar(); }
+
+function startEdit() {
+  state.editData = JSON.parse(JSON.stringify(state.destinations.find(d=>d.id===state.selectedId)));
+  state.editMode = true;
+  render();
+}
+function saveEdit() {
+  const d = state.editData;
+  state.destinations = state.destinations.map(x => x.id===d.id ? d : x);
+  state.editMode = false;
+  state.editData = null;
+  render();
+  saveDestination(d);
+}
+function cancelEdit() { state.editMode = false; state.editData = null; render(); }
+
+function addDestination() {
+  const newId = Math.max(...state.destinations.map(d=>d.id)) + 1;
+  const nd = {id:newId,name:'Nuevo Destino',flag:'🏔️',priority:'addon',region:'',status:'on-request',
+    idealClients:[''],strengths:[''],salesArguments:[''],
+    webContent:{headline:'',description:'',tags:[]},
+    instagramContent:{caption:'',hashtags:'',contentIdeas:[]},
+    notes:'',
+    llegada:{aeropuertos:[],conexionesLATAM:[],transfers:[],movilidadInterna:[],notasLogisticas:''},
+    servicios:buildSkeleton([])};
+  state.destinations.push(nd);
+  state.selectedId = newId;
+  state.editData = JSON.parse(JSON.stringify(nd));
+  state.editMode = true;
+  state.activeTab = 'overview';
+  render();
+  saveDestination(nd);
+}
+
+function deleteDest() {
+  if(!confirm('¿Eliminar este destino? Esta acción no se puede deshacer.')) return;
+  const id = state.selectedId;
+  db.from('destinations').delete().eq('dest_id', id).then(({error}) => { if(error) console.error(error); });
+  state.destinations = state.destinations.filter(d=>d.id!==id);
+  state.selectedId = state.destinations[0]?.id || 1;
+  render();
+}
+
+// Field updaters
+function uf(path, val) {
+  const keys = path.split('.');
+  let obj = state.editData;
+  for(let i=0; i<keys.length-1; i++) obj = obj[keys[i]];
+  obj[keys[keys.length-1]] = val;
+}
+function ul(f, i, v) { state.editData[f][i] = v; }
+function al(f) { state.editData[f].push(''); renderContent(); }
+function rl(f, i) { state.editData[f].splice(i,1); renderContent(); }
+
+// Llegada updaters
+function addLI(f) {
+  const id = f[0]+Date.now();
+  const tpl = {aeropuertos:{id,codigo:'',nombre:'',tiempoMin:0,notas:''},conexionesLATAM:{id,origen:'',via:'',aerolineas:'',duracion:'',notas:''},transfers:{id,tipo:'',descripcion:'',duracionMin:0,precioAprox:'',contacto:'',web:'',notas:''},movilidadInterna:{id,tipo:'',nombre:'',contacto:'',web:'',notas:''}};
+  state.editData.llegada[f].push(tpl[f]);
+  renderContent();
+}
+function updLI(f, id, k, v) {
+  const item = state.editData.llegada[f].find(i=>i.id===id);
+  if(item) item[k] = v;
+}
+function rmLI(f, id) { state.editData.llegada[f] = state.editData.llegada[f].filter(i=>i.id!==id); renderContent(); }
+
+// Service updaters
+function addSrv(cat) {
+  state.editData.servicios.push({id:'s'+Date.now(),categoria:cat,subtipo:'',nombre:'',descripcion:'',web:'',contacto:'',precioAprox:'',notas:''});
+  state.openCats[cat] = true;
+  renderContent();
+}
+function updSrv(id, k, v) {
+  const s = state.editData.servicios.find(s=>s.id===id);
+  if(s) s[k] = v;
+}
+function rmSrv(id) { state.editData.servicios = state.editData.servicios.filter(s=>s.id!==id); renderContent(); }
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+window.addEventListener('load', () => {
+  if(sessionStorage.getItem('wha_auth') === '1') {
+    document.getElementById('pw-screen').style.display = 'none';
+    document.getElementById('loading').classList.add('visible');
+    initApp();
+  }
+});
+</script>
+</body>
+</html>
